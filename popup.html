@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ShieldAI WAF</title>
+<style>
+  :root {
+    --bg: #0d1117;
+    --surface: #161b22;
+    --border: #21262d;
+    --accent: #00ff9d;
+    --accent2: #00d4ff;
+    --accent3: #ff3860;
+    --warn: #ffbe00;
+    --text: #e6edf3;
+    --muted: #7d8590;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    width: 340px;
+    background: var(--bg);
+    color: var(--text);
+    font-family: Arial, sans-serif;
+    user-select: none;
+  }
+
+  .header {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 14px 18px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .logo {
+    font-size: 15px;
+    font-weight: 900;
+    letter-spacing: 2px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--text);
+  }
+
+  .logo-hex {
+    width: 24px; height: 24px;
+    background: linear-gradient(135deg, #00ff9d, #00d4ff);
+    clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
+    flex-shrink: 0;
+  }
+
+  .logo .ai { color: var(--accent); }
+
+  .toggle-wrap { display: flex; align-items: center; gap: 10px; }
+
+  .toggle-text {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    color: var(--text);
+    font-family: monospace;
+  }
+
+  .toggle {
+    width: 44px; height: 24px;
+    background: var(--accent);
+    border-radius: 12px;
+    position: relative;
+    cursor: pointer;
+    transition: background 0.3s;
+    border: none;
+    outline: none;
+  }
+
+  .toggle.off { background: #3d444d; }
+
+  .toggle::after {
+    content: '';
+    position: absolute;
+    width: 18px; height: 18px;
+    background: #fff;
+    border-radius: 50%;
+    top: 3px; left: 23px;
+    transition: left 0.3s;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.4);
+  }
+
+  .toggle.off::after { left: 3px; }
+
+  .status-banner {
+    padding: 8px 18px;
+    text-align: center;
+    font-size: 11px;
+    letter-spacing: 1px;
+    font-family: monospace;
+    transition: all 0.3s;
+  }
+
+  .status-banner.active  { background: rgba(0,255,157,0.08); color: var(--accent); border-bottom: 1px solid rgba(0,255,157,0.15); }
+  .status-banner.inactive{ background: rgba(255,56,96,0.08); color: var(--accent3); border-bottom: 1px solid rgba(255,56,96,0.15); }
+
+  .dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; margin-right: 6px; vertical-align: middle; }
+  .dot.green { background: var(--accent); box-shadow: 0 0 6px var(--accent); animation: blink 1.5s infinite; }
+  .dot.red   { background: var(--accent3); }
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+  .current-site {
+    padding: 14px 18px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    margin-top: 2px;
+  }
+
+  .site-label {
+    font-size: 10px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    margin-bottom: 6px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-family: monospace;
+  }
+
+  .site-url {
+    font-size: 11px;
+    color: var(--text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    margin-bottom: 10px;
+    font-family: monospace;
+  }
+
+  .risk-row { display: flex; align-items: center; gap: 10px; }
+  .risk-label-small { font-size: 12px; color: var(--muted); min-width: 30px; }
+
+  .risk-bar { flex: 1; height: 6px; background: var(--border); border-radius: 3px; overflow: hidden; }
+
+  .risk-fill {
+    height: 100%; border-radius: 3px;
+    transition: width 0.5s ease, background 0.3s;
+    width: 5%; background: var(--accent);
+  }
+
+  .risk-pct {
+    font-size: 12px; font-weight: 700;
+    min-width: 32px; text-align: right;
+    color: var(--accent); font-family: monospace;
+  }
+
+  .risk-tag {
+    font-size: 10px;
+    padding: 2px 8px;
+    border-radius: 100px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    font-family: monospace;
+  }
+
+  .risk-tag.low      { background: rgba(0,255,157,0.1);  color: var(--accent);  border: 1px solid rgba(0,255,157,0.2); }
+  .risk-tag.med      { background: rgba(255,190,0,0.1);  color: var(--warn);    border: 1px solid rgba(255,190,0,0.2); }
+  .risk-tag.high     { background: rgba(255,56,96,0.1);  color: var(--accent3); border: 1px solid rgba(255,56,96,0.2); }
+  .risk-tag.critical { background: rgba(255,56,96,0.2);  color: var(--accent3); border: 1px solid var(--accent3); animation: flash 1s infinite; }
+  @keyframes flash { 0%,100%{border-color:var(--accent3)} 50%{border-color:transparent} }
+
+  .reasons {
+    padding: 10px 18px;
+    background: rgba(255,56,96,0.05);
+    border-bottom: 1px solid var(--border);
+    display: none;
+  }
+  .reasons.show { display: block; }
+  .reason-item { font-size: 12px; color: var(--accent3); margin-bottom: 4px; }
+  .reason-item:last-child { margin-bottom: 0; }
+
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 1px;
+    background: var(--border);
+    border-top: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .stat { background: var(--bg); padding: 14px 12px; text-align: center; }
+  .stat-val { font-size: 22px; font-weight: 700; display: block; font-family: monospace; }
+  .stat-val.green  { color: var(--accent); }
+  .stat-val.yellow { color: var(--warn); }
+  .stat-val.red    { color: var(--accent3); }
+  .stat-lbl { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; margin-top: 3px; display: block; }
+
+  .actions { padding: 14px 18px; display: flex; flex-direction: column; gap: 8px; }
+
+  .btn {
+    width: 100%; padding: 10px;
+    border-radius: 6px;
+    font-size: 13px; font-weight: 700;
+    letter-spacing: 1px; text-transform: uppercase;
+    cursor: pointer;
+    border: 1px solid;
+    transition: all 0.2s;
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+  }
+
+  .btn-block     { background: rgba(255,56,96,0.08);  border-color: rgba(255,56,96,0.3);  color: var(--accent3); }
+  .btn-block:hover { background: rgba(255,56,96,0.18); }
+
+  .btn-allowlist { background: rgba(0,255,157,0.05);  border-color: rgba(0,255,157,0.2);  color: var(--accent); }
+  .btn-allowlist:hover { background: rgba(0,255,157,0.12); }
+
+  .btn-dashboard { background: transparent; border-color: var(--border); color: var(--muted); font-size: 12px; }
+  .btn-dashboard:hover { border-color: var(--accent2); color: var(--accent2); }
+
+  .log-section { border-top: 1px solid var(--border); padding: 12px 18px; }
+  .log-title { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 1.5px; margin-bottom: 10px; font-family: monospace; }
+
+  .log-entry {
+    display: flex; align-items: center; gap: 8px;
+    padding: 6px 0;
+    border-bottom: 1px solid rgba(33,38,45,0.5);
+  }
+  .log-entry:last-child { border-bottom: none; }
+
+  .log-dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
+  .log-url { flex: 1; font-size: 10px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-family: monospace; }
+  .log-action { font-size: 10px; font-weight: 700; flex-shrink: 0; font-family: monospace; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="logo">
+    <div class="logo-hex"></div>
+    SHIELD<span class="ai">AI</span>
+  </div>
+  <div class="toggle-wrap">
+    <span class="toggle-text" id="toggleText">ON</span>
+    <button class="toggle on" id="mainToggle" aria-label="Toggle firewall protection"></button>
+  </div>
+</div>
+
+<div class="status-banner active" id="statusBanner">
+  <span class="dot green" id="statusDot"></span>
+  <span id="statusText">PROTECTION ACTIVE</span>
+</div>
+
+<div class="current-site">
+  <div class="site-label">
+    <span>Current Site Analysis</span>
+    <span class="risk-tag low" id="riskTag">LOW</span>
+  </div>
+  <div class="site-url" id="currentUrl">Loading...</div>
+  <div class="risk-row">
+    <span class="risk-label-small">Risk</span>
+    <div class="risk-bar"><div class="risk-fill" id="riskFill"></div></div>
+    <span class="risk-pct" id="riskPct">5%</span>
+  </div>
+</div>
+
+<div class="reasons" id="reasonsPanel">
+  <div id="reasonsList"></div>
+</div>
+
+<div class="stats">
+  <div class="stat">
+    <span class="stat-val green"  id="statAllowed">0</span>
+    <span class="stat-lbl">Allowed</span>
+  </div>
+  <div class="stat">
+    <span class="stat-val yellow" id="statFlagged">0</span>
+    <span class="stat-lbl">Flagged</span>
+  </div>
+  <div class="stat">
+    <span class="stat-val red"    id="statBlocked">0</span>
+    <span class="stat-lbl">Blocked</span>
+  </div>
+</div>
+
+<div class="actions">
+  <button class="btn btn-block"     id="btnBlock">⛔ Block This Site</button>
+  <button class="btn btn-allowlist" id="btnAllow">✓ Trust This Site</button>
+  <button class="btn btn-dashboard" id="btnDashboard">📊 Open Dashboard</button>
+</div>
+
+<div class="log-section">
+  <div class="log-title">Recent Requests</div>
+  <div id="recentLog">
+    <div class="log-entry" style="justify-content:center;color:var(--muted);font-size:11px;">Loading...</div>
+  </div>
+</div>
+
+<!-- ONLY external script reference — no inline scripts ever -->
+<script src="popup.js"></script>
+</body>
+</html>
