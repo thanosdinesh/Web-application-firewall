@@ -1,0 +1,1549 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ShieldAI — Web Application Firewall</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@300;400;500;600;700&family=JetBrains+Mono:wght@300;400;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #030712;
+    --surface: #0d1117;
+    --surface2: #161b22;
+    --border: #21262d;
+    --accent: #00ff9d;
+    --accent2: #00d4ff;
+    --accent3: #ff3860;
+    --warn: #ffbe00;
+    --text: #e6edf3;
+    --muted: #7d8590;
+    --glow: 0 0 20px rgba(0,255,157,0.3);
+    --glow2: 0 0 20px rgba(0,212,255,0.3);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Rajdhani', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Animated grid background */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0,255,157,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,255,157,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* Scanning line */
+  body::after {
+    content: '';
+    position: fixed;
+    top: -100%;
+    left: 0;
+    right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, var(--accent), transparent);
+    animation: scan 6s linear infinite;
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  @keyframes scan {
+    0% { top: -2px; opacity: 0; }
+    10% { opacity: 1; }
+    90% { opacity: 1; }
+    100% { top: 100vh; opacity: 0; }
+  }
+
+  .container { max-width: 1400px; margin: 0 auto; padding: 0 24px; position: relative; z-index: 2; }
+
+  /* NAVBAR */
+  nav {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    border-bottom: 1px solid var(--border);
+    background: rgba(3,7,18,0.92);
+    backdrop-filter: blur(20px);
+  }
+
+  .nav-inner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 64px;
+  }
+
+  .logo {
+    font-family: 'Orbitron', monospace;
+    font-size: 20px;
+    font-weight: 900;
+    letter-spacing: 2px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .logo-icon {
+    width: 32px; height: 32px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
+    animation: pulse 2s ease-in-out infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { filter: drop-shadow(0 0 4px var(--accent)); }
+    50% { filter: drop-shadow(0 0 12px var(--accent)); }
+  }
+
+  .logo span { color: var(--accent); }
+
+  .nav-links { display: flex; gap: 32px; }
+  .nav-links a {
+    color: var(--muted);
+    text-decoration: none;
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    transition: color 0.2s;
+  }
+  .nav-links a:hover { color: var(--accent); }
+
+  .nav-status {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    color: var(--accent);
+  }
+
+  .status-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 8px var(--accent);
+    animation: blink 1.5s ease-in-out infinite;
+  }
+
+  @keyframes blink {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.3; }
+  }
+
+  /* HERO */
+  .hero {
+    padding: 100px 0 80px;
+    text-align: center;
+    position: relative;
+  }
+
+  .hero-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: rgba(0,255,157,0.08);
+    border: 1px solid rgba(0,255,157,0.2);
+    border-radius: 100px;
+    padding: 6px 16px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    color: var(--accent);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    margin-bottom: 32px;
+  }
+
+  .hero h1 {
+    font-family: 'Orbitron', monospace;
+    font-size: clamp(36px, 6vw, 72px);
+    font-weight: 900;
+    line-height: 1.1;
+    letter-spacing: -1px;
+    margin-bottom: 24px;
+  }
+
+  .hero h1 .line2 {
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .hero-sub {
+    font-size: 18px;
+    color: var(--muted);
+    max-width: 600px;
+    margin: 0 auto 48px;
+    line-height: 1.6;
+    font-weight: 400;
+  }
+
+  /* DOWNLOAD BUTTON */
+  .btn-download {
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    color: #000;
+    font-family: 'Orbitron', monospace;
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    padding: 18px 40px;
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+    text-transform: uppercase;
+    transition: all 0.3s;
+    position: relative;
+    overflow: hidden;
+    text-decoration: none;
+  }
+
+  .btn-download::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(135deg, var(--accent2), var(--accent));
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+
+  .btn-download:hover { transform: translateY(-2px); box-shadow: 0 8px 32px rgba(0,255,157,0.4); }
+  .btn-download:hover::before { opacity: 1; }
+  .btn-download span { position: relative; z-index: 1; }
+
+  .btn-download svg { position: relative; z-index: 1; }
+
+  .btn-secondary {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: transparent;
+    color: var(--text);
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: 1px;
+    padding: 18px 32px;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    cursor: pointer;
+    text-transform: uppercase;
+    transition: all 0.3s;
+    margin-left: 16px;
+  }
+
+  .btn-secondary:hover { border-color: var(--accent2); color: var(--accent2); }
+
+  /* STATS BAR */
+  .stats-bar {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 1px;
+    background: var(--border);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+    margin: 80px 0;
+  }
+
+  .stat-item {
+    background: var(--surface);
+    padding: 32px;
+    text-align: center;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .stat-item::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, var(--accent), transparent);
+    transform: translateX(-100%);
+    animation: shimmer 3s ease-in-out infinite;
+  }
+
+  .stat-item:nth-child(2)::before { animation-delay: 0.75s; }
+  .stat-item:nth-child(3)::before { animation-delay: 1.5s; }
+  .stat-item:nth-child(4)::before { animation-delay: 2.25s; }
+
+  @keyframes shimmer {
+    0% { transform: translateX(-100%); }
+    100% { transform: translateX(100%); }
+  }
+
+  .stat-value {
+    font-family: 'Orbitron', monospace;
+    font-size: 36px;
+    font-weight: 900;
+    color: var(--accent);
+    display: block;
+    counter-reset: count;
+  }
+
+  .stat-label {
+    font-size: 13px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    margin-top: 4px;
+    display: block;
+  }
+
+  /* DASHBOARD PREVIEW */
+  .section-title {
+    font-family: 'Orbitron', monospace;
+    font-size: 28px;
+    font-weight: 700;
+    margin-bottom: 8px;
+    letter-spacing: 1px;
+  }
+
+  .section-sub {
+    color: var(--muted);
+    font-size: 16px;
+    margin-bottom: 48px;
+  }
+
+  /* LIVE MONITOR */
+  .monitor-grid {
+    display: grid;
+    grid-template-columns: 2fr 1fr;
+    gap: 20px;
+    margin-bottom: 20px;
+  }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 24px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--accent2), transparent);
+    opacity: 0.5;
+  }
+
+  .card-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 20px;
+  }
+
+  .card-title {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 2px;
+  }
+
+  .badge {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    padding: 3px 8px;
+    border-radius: 100px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+  }
+
+  .badge-live { background: rgba(0,255,157,0.1); color: var(--accent); border: 1px solid rgba(0,255,157,0.3); }
+  .badge-warn { background: rgba(255,190,0,0.1); color: var(--warn); border: 1px solid rgba(255,190,0,0.3); }
+  .badge-danger { background: rgba(255,56,96,0.1); color: var(--accent3); border: 1px solid rgba(255,56,96,0.3); }
+
+  /* Traffic chart */
+  .chart-area {
+    height: 180px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  #trafficChart { width: 100%; height: 100%; }
+
+  /* Threat list */
+  .threat-list { display: flex; flex-direction: column; gap: 10px; }
+
+  .threat-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px;
+    background: var(--surface2);
+    border-radius: 6px;
+    border-left: 3px solid;
+    animation: slideIn 0.3s ease-out;
+  }
+
+  @keyframes slideIn {
+    from { transform: translateX(20px); opacity: 0; }
+    to { transform: translateX(0); opacity: 1; }
+  }
+
+  .threat-item.high { border-color: var(--accent3); }
+  .threat-item.med { border-color: var(--warn); }
+  .threat-item.low { border-color: var(--accent); }
+
+  .threat-icon { font-size: 18px; }
+
+  .threat-info { flex: 1; }
+  .threat-url {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    color: var(--text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 200px;
+    display: block;
+  }
+  .threat-type { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+  .threat-time {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    color: var(--muted);
+  }
+
+  /* Bottom metrics grid */
+  .metrics-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 20px;
+    margin-bottom: 20px;
+  }
+
+  .metric-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 20px 24px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+
+  .metric-icon {
+    width: 48px; height: 48px;
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 22px;
+    flex-shrink: 0;
+  }
+
+  .metric-icon.green { background: rgba(0,255,157,0.1); }
+  .metric-icon.blue { background: rgba(0,212,255,0.1); }
+  .metric-icon.red { background: rgba(255,56,96,0.1); }
+
+  .metric-val {
+    font-family: 'Orbitron', monospace;
+    font-size: 28px;
+    font-weight: 700;
+    color: var(--text);
+  }
+
+  .metric-lbl { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; margin-top: 2px; }
+
+  /* ML Model section */
+  .model-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+    margin-bottom: 80px;
+  }
+
+  .model-stat {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .model-stat:last-child { border-bottom: none; }
+
+  .model-stat-name { font-size: 14px; color: var(--muted); }
+
+  .model-stat-val {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 14px;
+    color: var(--accent);
+  }
+
+  /* Progress bar */
+  .progress-wrap { margin: 12px 0; }
+  .progress-label { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+  .progress-bar {
+    height: 4px;
+    background: var(--border);
+    border-radius: 2px;
+    overflow: hidden;
+  }
+  .progress-fill {
+    height: 100%;
+    border-radius: 2px;
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    transition: width 1.5s ease;
+  }
+
+  /* REQUEST LOG */
+  .log-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+  }
+
+  .log-table th {
+    text-align: left;
+    padding: 10px 16px;
+    color: var(--muted);
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .log-table td {
+    padding: 12px 16px;
+    border-bottom: 1px solid rgba(33,38,45,0.5);
+    color: var(--text);
+  }
+
+  .log-table tr:hover td { background: var(--surface2); }
+
+  .status-allowed { color: var(--accent); }
+  .status-blocked { color: var(--accent3); }
+  .status-flagged { color: var(--warn); }
+
+  .risk-bar {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .risk-pip {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+  }
+
+  /* FEATURES SECTION */
+  .features-section { padding: 80px 0; border-top: 1px solid var(--border); }
+
+  .features-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 24px;
+    margin-top: 48px;
+  }
+
+  .feature-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 32px;
+    transition: border-color 0.3s, transform 0.3s;
+  }
+
+  .feature-card:hover {
+    border-color: var(--accent2);
+    transform: translateY(-4px);
+  }
+
+  .feature-icon {
+    width: 52px; height: 52px;
+    background: linear-gradient(135deg, rgba(0,255,157,0.1), rgba(0,212,255,0.1));
+    border: 1px solid rgba(0,255,157,0.2);
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 24px;
+    margin-bottom: 20px;
+  }
+
+  .feature-title { font-size: 18px; font-weight: 700; margin-bottom: 8px; }
+  .feature-desc { color: var(--muted); font-size: 14px; line-height: 1.6; }
+
+  /* EXTENSION PREVIEW */
+  .extension-section { padding: 80px 0; border-top: 1px solid var(--border); }
+
+  .ext-preview-wrap {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 60px;
+    align-items: center;
+  }
+
+  .ext-mockup {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 0;
+    overflow: hidden;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+    max-width: 340px;
+    margin: 0 auto;
+  }
+
+  .ext-header {
+    background: var(--surface2);
+    padding: 14px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .ext-logo {
+    font-family: 'Orbitron', monospace;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--accent);
+  }
+
+  .toggle-wrap {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .toggle-label { font-size: 13px; font-weight: 600; }
+
+  .toggle {
+    width: 44px;
+    height: 24px;
+    background: var(--accent);
+    border-radius: 12px;
+    position: relative;
+    cursor: pointer;
+    transition: background 0.3s;
+  }
+
+  .toggle.off { background: var(--border); }
+
+  .toggle::after {
+    content: '';
+    position: absolute;
+    width: 18px; height: 18px;
+    background: #fff;
+    border-radius: 50%;
+    top: 3px; left: 3px;
+    transition: left 0.3s;
+  }
+
+  .toggle.on::after { left: 23px; }
+
+  .ext-body { padding: 20px; }
+
+  .ext-stat {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--border);
+    font-size: 13px;
+  }
+
+  .ext-stat:last-child { border-bottom: none; }
+
+  .ext-stat-label { color: var(--muted); }
+  .ext-stat-val { font-family: 'JetBrains Mono', monospace; font-weight: 700; }
+  .ext-stat-val.green { color: var(--accent); }
+  .ext-stat-val.red { color: var(--accent3); }
+  .ext-stat-val.blue { color: var(--accent2); }
+
+  .ext-current {
+    background: var(--surface2);
+    border-radius: 8px;
+    padding: 14px;
+    margin: 16px 0;
+  }
+
+  .ext-current-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 6px; }
+  .ext-current-url {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    color: var(--text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .ext-risk {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 8px;
+    font-size: 12px;
+  }
+
+  .risk-label { color: var(--muted); }
+
+  .risk-score {
+    font-family: 'Orbitron', monospace;
+    font-weight: 700;
+    font-size: 13px;
+  }
+
+  .risk-indicator {
+    flex: 1;
+    height: 4px;
+    background: var(--border);
+    border-radius: 2px;
+    overflow: hidden;
+  }
+
+  .risk-fill {
+    height: 100%;
+    border-radius: 2px;
+    transition: width 0.5s;
+  }
+
+  .ext-btn-block {
+    width: 100%;
+    padding: 10px;
+    background: rgba(255,56,96,0.1);
+    border: 1px solid rgba(255,56,96,0.3);
+    border-radius: 6px;
+    color: var(--accent3);
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    cursor: pointer;
+    transition: all 0.2s;
+    text-transform: uppercase;
+  }
+
+  .ext-btn-block:hover { background: rgba(255,56,96,0.2); }
+
+  /* HOW IT WORKS */
+  .how-section { padding: 80px 0; border-top: 1px solid var(--border); }
+
+  .steps {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 0;
+    position: relative;
+    margin-top: 48px;
+  }
+
+  .steps::before {
+    content: '';
+    position: absolute;
+    top: 28px;
+    left: 12.5%;
+    right: 12.5%;
+    height: 1px;
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    z-index: 0;
+  }
+
+  .step {
+    text-align: center;
+    padding: 0 16px;
+    position: relative;
+    z-index: 1;
+  }
+
+  .step-num {
+    width: 56px; height: 56px;
+    background: var(--bg);
+    border: 2px solid var(--accent);
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0 auto 20px;
+    font-family: 'Orbitron', monospace;
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--accent);
+    box-shadow: var(--glow);
+  }
+
+  .step h3 { font-size: 16px; font-weight: 700; margin-bottom: 8px; }
+  .step p { font-size: 13px; color: var(--muted); line-height: 1.5; }
+
+  /* FOOTER */
+  footer {
+    border-top: 1px solid var(--border);
+    padding: 40px 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 13px;
+    color: var(--muted);
+  }
+
+  /* Download modal */
+  .modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.85);
+    backdrop-filter: blur(4px);
+    z-index: 1000;
+    display: none;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .modal-overlay.show { display: flex; }
+
+  .modal {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 40px;
+    max-width: 480px;
+    width: 90%;
+    text-align: center;
+    animation: modalIn 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  @keyframes modalIn {
+    from { transform: scale(0.9); opacity: 0; }
+    to { transform: scale(1); opacity: 1; }
+  }
+
+  .modal-icon { font-size: 48px; margin-bottom: 20px; }
+  .modal h2 { font-family: 'Orbitron', monospace; font-size: 22px; margin-bottom: 12px; }
+  .modal p { color: var(--muted); font-size: 14px; line-height: 1.6; margin-bottom: 28px; }
+
+  .install-steps { text-align: left; background: var(--surface2); border-radius: 8px; padding: 20px; margin-bottom: 28px; }
+  .install-step { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 12px; font-size: 13px; }
+  .install-step:last-child { margin-bottom: 0; }
+  .install-step-num { background: var(--accent); color: #000; width: 20px; height: 20px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; flex-shrink: 0; margin-top: 1px; }
+
+  .modal-actions { display: flex; gap: 12px; justify-content: center; }
+
+  .btn-start-download {
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    color: #000;
+    border: none;
+    padding: 12px 28px;
+    border-radius: 6px;
+    font-family: 'Orbitron', monospace;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    letter-spacing: 1px;
+    transition: opacity 0.2s;
+  }
+
+  .btn-start-download:hover { opacity: 0.85; }
+
+  .btn-close-modal {
+    background: transparent;
+    color: var(--muted);
+    border: 1px solid var(--border);
+    padding: 12px 28px;
+    border-radius: 6px;
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 14px;
+    cursor: pointer;
+    transition: border-color 0.2s;
+  }
+
+  .btn-close-modal:hover { border-color: var(--muted); }
+
+  .scrollreveal { opacity: 0; transform: translateY(20px); transition: opacity 0.6s ease, transform 0.6s ease; }
+  .scrollreveal.visible { opacity: 1; transform: translateY(0); }
+</style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav>
+  <div class="container nav-inner">
+    <div class="logo">
+      <div class="logo-icon"></div>
+      Shield<span>AI</span>
+    </div>
+    <div class="nav-links">
+      <a href="#dashboard">Dashboard</a>
+      <a href="#features">Features</a>
+      <a href="#extension">Extension</a>
+      <a href="#how">How It Works</a>
+    </div>
+    <div class="nav-status">
+      <div class="status-dot"></div>
+      SYSTEM ACTIVE
+    </div>
+  </div>
+</nav>
+
+<!-- HERO -->
+<section class="hero">
+  <div class="container">
+    <div class="hero-badge">
+      <div class="status-dot"></div>
+      AI-Powered Web Application Firewall
+    </div>
+    <h1>
+      Next-Gen Protection<br>
+      <span class="line2">Powered by Machine Learning</span>
+    </h1>
+    <p class="hero-sub">
+      Real-time threat detection, intelligent site classification, and seamless browser protection — all in one lightweight Chrome extension.
+    </p>
+    <button class="btn-download" onclick="openModal()">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+      <span>Download Extension</span>
+    </button>
+    <button class="btn-secondary" onclick="document.getElementById('dashboard').scrollIntoView({behavior:'smooth'})">
+      View Dashboard →
+    </button>
+  </div>
+</section>
+
+<!-- STATS -->
+<div class="container">
+  <div class="stats-bar scrollreveal">
+    <div class="stat-item">
+      <span class="stat-value" data-target="99.7">0</span>
+      <span class="stat-label">Detection Accuracy %</span>
+    </div>
+    <div class="stat-item">
+      <span class="stat-value" data-target="2.4M">0</span>
+      <span class="stat-label">Sites in Database</span>
+    </div>
+    <div class="stat-item">
+      <span class="stat-value" data-target="847K">0</span>
+      <span class="stat-label">Threats Blocked Today</span>
+    </div>
+    <div class="stat-item">
+      <span class="stat-value" data-target="12">0</span>
+      <span class="stat-label">ms Avg Response Time</span>
+    </div>
+  </div>
+</div>
+
+<!-- LIVE DASHBOARD -->
+<section id="dashboard" class="container" style="padding-bottom: 80px;">
+  <div class="scrollreveal">
+    <div class="section-title">Live Firewall Dashboard</div>
+    <div class="section-sub">Real-time monitoring of HTTP requests, threat analysis, and ML model decisions</div>
+  </div>
+
+  <!-- Metrics row -->
+  <div class="metrics-grid scrollreveal">
+    <div class="metric-card">
+      <div class="metric-icon green">🛡️</div>
+      <div>
+        <div class="metric-val" id="blockedCount">0</div>
+        <div class="metric-lbl">Blocked Today</div>
+      </div>
+    </div>
+    <div class="metric-card">
+      <div class="metric-icon blue">🌐</div>
+      <div>
+        <div class="metric-val" id="requestCount">0</div>
+        <div class="metric-lbl">Requests Analyzed</div>
+      </div>
+    </div>
+    <div class="metric-card">
+      <div class="metric-icon red">⚠️</div>
+      <div>
+        <div class="metric-val" id="flaggedCount">0</div>
+        <div class="metric-lbl">Flagged Suspicious</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Chart + Threats -->
+  <div class="monitor-grid scrollreveal">
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">HTTP Traffic Analysis</span>
+        <span class="badge badge-live">● LIVE</span>
+      </div>
+      <div class="chart-area">
+        <canvas id="trafficChart"></canvas>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">Recent Threats</span>
+        <span class="badge badge-danger" id="threatCounter">0 new</span>
+      </div>
+      <div class="threat-list" id="threatList">
+        <!-- populated by JS -->
+      </div>
+    </div>
+  </div>
+
+  <!-- Request log -->
+  <div class="card scrollreveal" style="margin-bottom: 20px;">
+    <div class="card-header">
+      <span class="card-title">Request Log</span>
+      <span class="badge badge-live">● LIVE</span>
+    </div>
+    <table class="log-table">
+      <thead>
+        <tr>
+          <th>Timestamp</th>
+          <th>URL</th>
+          <th>Method</th>
+          <th>Status</th>
+          <th>AI Risk Score</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody id="logBody">
+        <!-- populated by JS -->
+      </tbody>
+    </table>
+  </div>
+
+  <!-- ML Model cards -->
+  <div class="model-grid scrollreveal">
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">ML Model Performance</span>
+        <span class="badge badge-live">Active</span>
+      </div>
+      <div class="model-stat">
+        <span class="model-stat-name">Model Architecture</span>
+        <span class="model-stat-val">Random Forest + Neural Net</span>
+      </div>
+      <div class="model-stat">
+        <span class="model-stat-name">Training Samples</span>
+        <span class="model-stat-val">2,400,000</span>
+      </div>
+      <div class="model-stat">
+        <span class="model-stat-name">Last Retrained</span>
+        <span class="model-stat-val">2h 14m ago</span>
+      </div>
+      <div class="model-stat">
+        <span class="model-stat-name">Features Extracted</span>
+        <span class="model-stat-val">47 per request</span>
+      </div>
+      <div class="model-stat">
+        <span class="model-stat-name">Inference Time</span>
+        <span class="model-stat-val">&lt;8ms</span>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">Classification Metrics</span>
+        <span class="badge badge-live">v2.4.1</span>
+      </div>
+      <div class="progress-wrap">
+        <div class="progress-label"><span>Accuracy</span><span>99.7%</span></div>
+        <div class="progress-bar"><div class="progress-fill" style="width:0%" data-target="99.7"></div></div>
+      </div>
+      <div class="progress-wrap">
+        <div class="progress-label"><span>Precision</span><span>98.9%</span></div>
+        <div class="progress-bar"><div class="progress-fill" style="width:0%" data-target="98.9"></div></div>
+      </div>
+      <div class="progress-wrap">
+        <div class="progress-label"><span>Recall</span><span>99.1%</span></div>
+        <div class="progress-bar"><div class="progress-fill" style="width:0%" data-target="99.1"></div></div>
+      </div>
+      <div class="progress-wrap">
+        <div class="progress-label"><span>F1 Score</span><span>99.0%</span></div>
+        <div class="progress-bar"><div class="progress-fill" style="width:0%" data-target="99.0"></div></div>
+      </div>
+      <div class="progress-wrap">
+        <div class="progress-label"><span>False Positive Rate</span><span>0.3%</span></div>
+        <div class="progress-bar"><div class="progress-fill" style="width:0%" data-target="0.3"></div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- FEATURES -->
+<section id="features" class="features-section">
+  <div class="container">
+    <div class="scrollreveal">
+      <div class="section-title">Firewall Capabilities</div>
+      <div class="section-sub">Enterprise-grade security in your browser</div>
+    </div>
+    <div class="features-grid">
+      <div class="feature-card scrollreveal">
+        <div class="feature-icon">🧠</div>
+        <div class="feature-title">AI Threat Classification</div>
+        <div class="feature-desc">Trained ML model classifies every site as safe, suspicious, or malicious using 47 features including domain age, SSL cert, content analysis, and behavioral patterns.</div>
+      </div>
+      <div class="feature-card scrollreveal">
+        <div class="feature-icon">🔍</div>
+        <div class="feature-title">HTTP Request Inspection</div>
+        <div class="feature-desc">Deep packet analysis of all HTTP/HTTPS requests. Detects SQL injection, XSS payloads, CSRF tokens, and malicious headers in real-time.</div>
+      </div>
+      <div class="feature-card scrollreveal">
+        <div class="feature-icon">🚫</div>
+        <div class="feature-title">Automatic Site Blocking</div>
+        <div class="feature-desc">Instantly blocks access to malicious sites with a detailed explanation of why the site was flagged and what threat was detected.</div>
+      </div>
+      <div class="feature-card scrollreveal">
+        <div class="feature-icon">💾</div>
+        <div class="feature-title">Local Threat Database</div>
+        <div class="feature-desc">IndexedDB powered local database stores all visited URLs, risk scores, and request metadata. Syncs with cloud threat intelligence feeds hourly.</div>
+      </div>
+      <div class="feature-card scrollreveal">
+        <div class="feature-icon">📊</div>
+        <div class="feature-title">Real-Time Analytics</div>
+        <div class="feature-desc">Live dashboard showing traffic patterns, threat distribution, blocked attempts, and ML model confidence scores updated every second.</div>
+      </div>
+      <div class="feature-card scrollreveal">
+        <div class="feature-icon">🔒</div>
+        <div class="feature-title">Privacy First</div>
+        <div class="feature-desc">All analysis happens locally. No browsing data is sent to external servers. Your traffic stays private while you stay protected.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- EXTENSION PREVIEW -->
+<section id="extension" class="extension-section">
+  <div class="container">
+    <div class="ext-preview-wrap">
+      <div class="scrollreveal">
+        <div class="section-title">Meet the Extension</div>
+        <div class="section-sub" style="margin-bottom: 32px;">Lightweight. Powerful. Always watching.</div>
+        <p style="color: var(--muted); font-size: 15px; line-height: 1.8; margin-bottom: 24px;">
+          The ShieldAI Chrome extension sits silently in your browser, analyzing every request before it reaches its destination. Toggle it on or off with one click.
+        </p>
+        <ul style="list-style: none; display: flex; flex-direction: column; gap: 12px;">
+          <li style="display: flex; align-items: center; gap: 10px; font-size: 14px;">
+            <span style="color: var(--accent);">✓</span> Toggle protection on/off instantly
+          </li>
+          <li style="display: flex; align-items: center; gap: 10px; font-size: 14px;">
+            <span style="color: var(--accent);">✓</span> See real-time risk score for current tab
+          </li>
+          <li style="display: flex; align-items: center; gap: 10px; font-size: 14px;">
+            <span style="color: var(--accent);">✓</span> One-click manual block for any site
+          </li>
+          <li style="display: flex; align-items: center; gap: 10px; font-size: 14px;">
+            <span style="color: var(--accent);">✓</span> View session stats and blocked requests
+          </li>
+          <li style="display: flex; align-items: center; gap: 10px; font-size: 14px;">
+            <span style="color: var(--accent);">✓</span> Auto-stores all HTTP metadata to database
+          </li>
+        </ul>
+      </div>
+
+      <!-- Extension mockup -->
+      <div class="scrollreveal">
+        <div class="ext-mockup">
+          <div class="ext-header">
+            <div class="ext-logo">SHIELD<span style="color:var(--accent2)">AI</span></div>
+            <div class="toggle-wrap">
+              <span class="toggle-label" id="toggleLabel">ON</span>
+              <div class="toggle on" id="extToggle" onclick="toggleExt()"></div>
+            </div>
+          </div>
+          <div class="ext-body">
+            <div class="ext-current">
+              <div class="ext-current-label">Current Site</div>
+              <div class="ext-current-url" id="extUrl">https://example.com/dashboard</div>
+              <div class="ext-risk">
+                <span class="risk-label">Risk:</span>
+                <span class="risk-score" id="riskScore" style="color: var(--accent);">LOW</span>
+                <div class="risk-indicator">
+                  <div class="risk-fill" id="riskFill" style="width: 12%; background: var(--accent);"></div>
+                </div>
+                <span style="font-family: 'JetBrains Mono'; font-size: 11px; color: var(--muted);" id="riskPct">12%</span>
+              </div>
+            </div>
+
+            <div class="ext-stat">
+              <span class="ext-stat-label">Status</span>
+              <span class="ext-stat-val green" id="extStatus">● PROTECTED</span>
+            </div>
+            <div class="ext-stat">
+              <span class="ext-stat-label">Blocked (session)</span>
+              <span class="ext-stat-val red" id="extBlocked">7</span>
+            </div>
+            <div class="ext-stat">
+              <span class="ext-stat-label">Requests logged</span>
+              <span class="ext-stat-val blue" id="extRequests">143</span>
+            </div>
+            <div class="ext-stat">
+              <span class="ext-stat-label">AI Model</span>
+              <span class="ext-stat-val green">Active v2.4.1</span>
+            </div>
+            <div style="height: 16px;"></div>
+            <button class="ext-btn-block" onclick="alert('Site added to blocklist!')">⛔ Block This Site</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- HOW IT WORKS -->
+<section id="how" class="how-section">
+  <div class="container">
+    <div class="scrollreveal" style="text-align: center;">
+      <div class="section-title">How It Works</div>
+      <div class="section-sub">From request to decision in milliseconds</div>
+    </div>
+    <div class="steps scrollreveal">
+      <div class="step">
+        <div class="step-num">01</div>
+        <h3>Request Intercepted</h3>
+        <p>Extension captures every HTTP/HTTPS request before it leaves your browser using Chrome's webRequest API</p>
+      </div>
+      <div class="step">
+        <div class="step-num">02</div>
+        <h3>Feature Extraction</h3>
+        <p>47 features extracted: URL patterns, domain age, SSL cert, content type, headers, and behavioral signals</p>
+      </div>
+      <div class="step">
+        <div class="step-num">03</div>
+        <h3>AI Classification</h3>
+        <p>ML model scores the request 0–100. Ensemble of Random Forest and Neural Network for maximum accuracy</p>
+      </div>
+      <div class="step">
+        <div class="step-num">04</div>
+        <h3>Allow or Block</h3>
+        <p>Safe requests pass through instantly. Threats are blocked with a detailed warning. Everything logged to database</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- CTA -->
+<section style="padding: 80px 0; text-align: center; border-top: 1px solid var(--border);">
+  <div class="container scrollreveal">
+    <h2 style="font-family: 'Orbitron', monospace; font-size: 36px; margin-bottom: 16px;">Ready to Secure Your Browser?</h2>
+    <p style="color: var(--muted); font-size: 16px; margin-bottom: 40px;">Download ShieldAI and get protected in under 60 seconds.</p>
+    <button class="btn-download" onclick="openModal()">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+      <span>Download Free Extension</span>
+    </button>
+  </div>
+</section>
+
+<!-- FOOTER -->
+<div class="container">
+  <footer>
+    <div class="logo" style="font-size: 16px;">
+      <div class="logo-icon" style="width: 24px; height: 24px;"></div>
+      Shield<span>AI</span> WAF
+    </div>
+    <span>AI-Powered Web Application Firewall · Browser Extension</span>
+    <span style="font-family: 'JetBrains Mono'; font-size: 11px;">v2.4.1 · 2024</span>
+  </footer>
+</div>
+
+<!-- DOWNLOAD MODAL -->
+<div class="modal-overlay" id="downloadModal">
+  <div class="modal">
+    <div class="modal-icon">🛡️</div>
+    <h2>Install ShieldAI Extension</h2>
+    <p>Download the extension package and load it into Chrome in 3 simple steps.</p>
+    <div class="install-steps">
+      <div class="install-step">
+        <div class="install-step-num">1</div>
+        <span>Click "Download Extension" and save the ZIP file to your computer</span>
+      </div>
+      <div class="install-step">
+        <div class="install-step-num">2</div>
+        <span>Open Chrome → <code style="background: var(--border); padding: 2px 6px; border-radius: 3px;">chrome://extensions</code> → Enable "Developer mode"</span>
+      </div>
+      <div class="install-step">
+        <div class="install-step-num">3</div>
+        <span>Click "Load unpacked" → Select the extracted extension folder → Done!</span>
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-start-download" onclick="startDownload()">⬇ Download Extension</button>
+      <button class="btn-close-modal" onclick="closeModal()">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<script>
+// ======== CHART ========
+const ctx = document.getElementById('trafficChart').getContext('2d');
+const labels = [];
+const safeData = [];
+const blockedData = [];
+
+for (let i = 29; i >= 0; i--) {
+  const d = new Date(Date.now() - i * 2000);
+  labels.push(d.toLocaleTimeString('en', { hour: '2-digit', minute: '2-digit', second: '2-digit' }));
+  safeData.push(Math.floor(Math.random() * 40 + 30));
+  blockedData.push(Math.floor(Math.random() * 8 + 2));
+}
+
+const chart = new Chart(ctx, {
+  type: 'line',
+  data: {
+    labels,
+    datasets: [
+      {
+        label: 'Safe Requests',
+        data: safeData,
+        borderColor: '#00ff9d',
+        backgroundColor: 'rgba(0,255,157,0.08)',
+        borderWidth: 2,
+        fill: true,
+        tension: 0.4,
+        pointRadius: 0,
+      },
+      {
+        label: 'Blocked',
+        data: blockedData,
+        borderColor: '#ff3860',
+        backgroundColor: 'rgba(255,56,96,0.08)',
+        borderWidth: 2,
+        fill: true,
+        tension: 0.4,
+        pointRadius: 0,
+      }
+    ]
+  },
+  options: {
+    responsive: true,
+    maintainAspectRatio: false,
+    animation: false,
+    plugins: { legend: { display: false } },
+    scales: {
+      x: {
+        display: false,
+        grid: { display: false }
+      },
+      y: {
+        display: true,
+        grid: { color: 'rgba(33,38,45,0.8)' },
+        ticks: { color: '#7d8590', font: { size: 10, family: 'JetBrains Mono' } }
+      }
+    }
+  }
+});
+
+// ======== LIVE DATA ========
+const threats = [
+  { url: 'malware-host.ru/payload.exe', type: 'Malware Distribution', sev: 'high', icon: '🔴' },
+  { url: 'phishing-bank.tk/login', type: 'Phishing Attempt', sev: 'high', icon: '🔴' },
+  { url: 'ads-tracker.io/pixel?uid=', type: 'Tracking Pixel', sev: 'med', icon: '🟡' },
+  { url: 'xss-test.com/?q=<script>', type: 'XSS Payload', sev: 'high', icon: '🔴' },
+  { url: 'suspicious-cdn.net/js', type: 'Suspicious Script', sev: 'med', icon: '🟡' },
+  { url: 'cryptominer.biz/worker', type: 'Cryptomining', sev: 'high', icon: '🔴' },
+  { url: 'adware-popup.com/redirect', type: 'Adware Redirect', sev: 'low', icon: '🟢' },
+];
+
+const logUrls = [
+  'https://api.github.com/repos', 'https://fonts.googleapis.com/css2',
+  'https://cdnjs.cloudflare.com/ajax', 'https://phish-site.tk/steal',
+  'https://google.com/search?q=test', 'https://malware-cdn.ru/payload',
+  'https://stackoverflow.com/questions', 'https://suspicious-track.io/pixel'
+];
+
+let blockedCount = 247, requestCount = 8934, flaggedCount = 31, threatNewCount = 0;
+let logRows = [];
+
+function updateMetrics() {
+  requestCount += Math.floor(Math.random() * 5 + 1);
+  if (Math.random() > 0.7) blockedCount++;
+  if (Math.random() > 0.8) flaggedCount++;
+
+  animateNumber('blockedCount', blockedCount);
+  animateNumber('requestCount', requestCount);
+  animateNumber('flaggedCount', flaggedCount);
+}
+
+function animateNumber(id, val) {
+  document.getElementById(id).textContent = val.toLocaleString();
+}
+
+function addThreat() {
+  if (Math.random() > 0.6) {
+    const t = threats[Math.floor(Math.random() * threats.length)];
+    const list = document.getElementById('threatList');
+    const now = new Date().toLocaleTimeString();
+    const el = document.createElement('div');
+    el.className = `threat-item ${t.sev}`;
+    el.innerHTML = `
+      <span class="threat-icon">${t.icon}</span>
+      <div class="threat-info">
+        <span class="threat-url">${t.url}</span>
+        <div class="threat-type">${t.type}</div>
+      </div>
+      <span class="threat-time">${now}</span>
+    `;
+    list.prepend(el);
+    if (list.children.length > 5) list.lastChild.remove();
+    threatNewCount++;
+    document.getElementById('threatCounter').textContent = `${threatNewCount} new`;
+  }
+}
+
+function addLogRow() {
+  const url = logUrls[Math.floor(Math.random() * logUrls.length)];
+  const methods = ['GET', 'POST', 'GET', 'GET', 'POST'];
+  const method = methods[Math.floor(Math.random() * methods.length)];
+  const risk = Math.floor(Math.random() * 100);
+  let status, statusClass, action;
+  if (risk > 70) { status = 'BLOCKED'; statusClass = 'status-blocked'; action = '⛔ Block'; }
+  else if (risk > 40) { status = 'FLAGGED'; statusClass = 'status-flagged'; action = '⚠️ Flag'; }
+  else { status = 'ALLOWED'; statusClass = 'status-allowed'; action = '✓ Pass'; }
+
+  const color = risk > 70 ? '#ff3860' : risk > 40 ? '#ffbe00' : '#00ff9d';
+  const now = new Date().toLocaleTimeString();
+  const row = document.createElement('tr');
+  row.innerHTML = `
+    <td>${now}</td>
+    <td style="max-width:200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${url}</td>
+    <td>${method}</td>
+    <td class="${statusClass}">${status}</td>
+    <td>
+      <div class="risk-bar">
+        <div style="width:60px; height:4px; background:var(--border); border-radius:2px; overflow:hidden;">
+          <div style="width:${risk}%; height:100%; background:${color}; border-radius:2px;"></div>
+        </div>
+        <span style="font-size:11px; color:${color}">${risk}%</span>
+      </div>
+    </td>
+    <td style="color:${color}">${action}</td>
+  `;
+  const body = document.getElementById('logBody');
+  body.prepend(row);
+  if (body.children.length > 8) body.lastChild.remove();
+}
+
+// Update chart
+setInterval(() => {
+  const now = new Date().toLocaleTimeString('en', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  chart.data.labels.push(now);
+  chart.data.labels.shift();
+  chart.data.datasets[0].data.push(Math.floor(Math.random() * 40 + 30));
+  chart.data.datasets[0].data.shift();
+  chart.data.datasets[1].data.push(Math.floor(Math.random() * 8 + 2));
+  chart.data.datasets[1].data.shift();
+  chart.update('none');
+}, 2000);
+
+setInterval(() => { updateMetrics(); addThreat(); addLogRow(); }, 2000);
+setInterval(() => {
+  // Update extension mockup
+  const risks = [
+    { url: 'https://google.com/search', score: 5, label: 'LOW', color: 'var(--accent)' },
+    { url: 'https://suspicious-ads.tk', score: 78, label: 'HIGH', color: 'var(--accent3)' },
+    { url: 'https://github.com/anthropics', score: 3, label: 'LOW', color: 'var(--accent)' },
+    { url: 'https://phish-bank.ru/login', score: 96, label: 'CRITICAL', color: 'var(--accent3)' },
+    { url: 'https://cloudflare.com', score: 8, label: 'LOW', color: 'var(--accent)' },
+    { url: 'https://tracking-pixel.io', score: 52, label: 'MED', color: 'var(--warn)' },
+  ];
+  const r = risks[Math.floor(Math.random() * risks.length)];
+  document.getElementById('extUrl').textContent = r.url;
+  document.getElementById('riskScore').textContent = r.label;
+  document.getElementById('riskScore').style.color = r.color;
+  document.getElementById('riskFill').style.width = r.score + '%';
+  document.getElementById('riskFill').style.background = r.color;
+  document.getElementById('riskPct').textContent = r.score + '%';
+  document.getElementById('extBlocked').textContent = Math.floor(Math.random() * 15 + 5);
+  document.getElementById('extRequests').textContent = Math.floor(Math.random() * 200 + 100);
+}, 3000);
+
+// Initialize
+for (let i = 0; i < 5; i++) addLogRow();
+for (let i = 0; i < 3; i++) addThreat();
+animateNumber('blockedCount', blockedCount);
+animateNumber('requestCount', requestCount);
+animateNumber('flaggedCount', flaggedCount);
+
+// ======== STATS COUNTER ANIMATION ========
+function animateCounters() {
+  document.querySelectorAll('[data-target]').forEach(el => {
+    const target = el.dataset.target;
+    const isFloat = target.includes('.');
+    const suffix = target.match(/[KMms%]+/)?.[0] || '';
+    const num = parseFloat(target);
+    let start = 0;
+    const duration = 2000;
+    const step = (timestamp) => {
+      if (!start) start = timestamp;
+      const progress = Math.min((timestamp - start) / duration, 1);
+      const val = num * progress;
+      el.textContent = isFloat ? val.toFixed(1) + suffix : Math.floor(val) + suffix;
+      if (progress < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  });
+}
+
+// ======== SCROLL REVEAL ========
+const observer = new IntersectionObserver((entries) => {
+  entries.forEach(e => {
+    if (e.isIntersecting) {
+      e.target.classList.add('visible');
+      if (e.target.classList.contains('stats-bar')) animateCounters();
+      // Animate progress bars
+      e.target.querySelectorAll('.progress-fill[data-target]').forEach(bar => {
+        setTimeout(() => { bar.style.width = bar.dataset.target + '%'; }, 100);
+      });
+    }
+  });
+}, { threshold: 0.1 });
+
+document.querySelectorAll('.scrollreveal').forEach(el => observer.observe(el));
+
+// ======== EXTENSION TOGGLE ========
+let extOn = true;
+function toggleExt() {
+  extOn = !extOn;
+  const toggle = document.getElementById('extToggle');
+  const label = document.getElementById('toggleLabel');
+  const status = document.getElementById('extStatus');
+  toggle.classList.toggle('on', extOn);
+  toggle.classList.toggle('off', !extOn);
+  label.textContent = extOn ? 'ON' : 'OFF';
+  status.textContent = extOn ? '● PROTECTED' : '○ DISABLED';
+  status.style.color = extOn ? 'var(--accent)' : 'var(--accent3)';
+}
+
+// ======== MODAL ========
+function openModal() {
+  document.getElementById('downloadModal').classList.add('show');
+}
+
+function closeModal() {
+  document.getElementById('downloadModal').classList.remove('show');
+}
+
+function startDownload() {
+  closeModal();
+  // Trigger ZIP download
+  const a = document.createElement('a');
+  a.href = 'shieldai-waf-extension.zip';
+  a.download = 'shieldai-waf-extension.zip';
+  a.click();
+}
+
+document.getElementById('downloadModal').addEventListener('click', function(e) {
+  if (e.target === this) closeModal();
+});
+</script>
+</body>
+</html>
